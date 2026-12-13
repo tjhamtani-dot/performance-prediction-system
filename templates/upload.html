@@ -35,11 +35,19 @@
 
     <div id="csv-preview-container"></div>
 
-    <div style="display:flex;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px;margin-top:24px;flex-wrap:wrap">
       <button class="btn" type="submit">Upload and predict</button>
       <a class="btn ghost" href="{{ url_for('sample_csv') }}">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Download sample CSV
+        Class 10 CSV
+      </a>
+      <a class="btn ghost" href="{{ url_for('sample_csv', dataset='11') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Class 11 CSV
+      </a>
+      <a class="btn ghost" href="{{ url_for('sample_csv', dataset='12') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Class 12 CSV
       </a>
     </div>
   </form>

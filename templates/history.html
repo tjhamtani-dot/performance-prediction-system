@@ -2,24 +2,36 @@
 {% block title %}History - Student Performance Prediction{% endblock %}
 {% block content %}
 <div class="mb">
-  <h1>Prediction history{% if section %} &middot; Class {{ section }}{% endif %}</h1>
-  <p class="sub">Browse predictions by class/section or by uploaded CSV file (newest first, up to 500 shown).</p>
+  <h1>Prediction history{% if section %} &middot; Section {{ section }}{% elif cls %} &middot; Class {{ cls }}{% endif %}</h1>
+  <p class="sub">Browse predictions by class, section, or uploaded CSV file (newest first, up to 500 shown).</p>
 </div>
 
 {% if total_all %}
-<div class="section-bar" aria-label="Filter history by class or section">
-  <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Classes &amp; Sections:</span>
-  <div class="section-pills">
-    <a href="{{ url_for('history', category=category) if category else url_for('history') }}" class="section-pill {{ 'active' if not section and not batch_id }}">
-      <span>All Sections</span>
-      <span class="pill-count">{{ total_all }}</span>
-    </a>
-    {% for sec, cnt in section_counts.items() %}
-    <a href="{{ url_for('history', section=sec, category=category) if category else url_for('history', section=sec) }}" class="section-pill {{ 'active' if section == sec }}">
-      <span>{{ sec }}</span>
-      <span class="pill-count">{{ cnt }}</span>
-    </a>
-    {% endfor %}
+<div class="section-bar" aria-label="Filter history by class or section" style="flex-direction:column;align-items:flex-start;gap:10px">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%">
+    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:74px">Class:</span>
+    <div class="section-pills">
+      <a href="{{ url_for('history', category=category) if category else url_for('history') }}" class="section-pill {{ 'active' if not section and not cls and not batch_id }}">
+        <span>All Classes</span>
+      </a>
+      {% for c_name, cnt in class_counts.items() %}
+      <a href="{{ url_for('history', cls=c_name, category=category) if category else url_for('history', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">
+        <span>Class {{ c_name }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%">
+    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:74px">Section:</span>
+    <div class="section-pills">
+      {% for sec, cnt in section_counts.items() %}
+        {% if not cls or sec.startswith(cls + '-') or sec == cls %}
+        <a href="{{ url_for('history', cls=cls, section=sec, category=category) if (cls and category) else (url_for('history', cls=cls, section=sec) if cls else (url_for('history', section=sec, category=category) if category else url_for('history', section=sec))) }}" class="section-pill {{ 'active' if section == sec }}">
+          <span>{{ sec }}</span>
+        </a>
+        {% endif %}
+      {% endfor %}
+    </div>
   </div>
 </div>
 {% endif %}

@@ -48,6 +48,9 @@ def create_app(test_config=None):
         app.config.update(test_config)
     database.init_db(app)
 
+    if not app.config.get("TESTING"):
+        _seed_demo_data(app)
+
     # ------------------------------------------------------------------ helpers
     def csrf_token():
         if "_csrf" not in session:
@@ -142,13 +145,21 @@ def create_app(test_config=None):
     def dashboard():
         db = database.get_db()
         section = request.args.get("section", "").strip()
+        cls = request.args.get("cls", "").strip()
+        if section and not cls and section != "Unassigned" and "-" in section:
+            cls = section.split("-")[0]
         all_rows = db.execute(latest_predictions_sql()).fetchall()
 
         section_counts = {}
+        class_counts = {}
         for r in all_rows:
             sec = r["class_section"] or "Unassigned"
             section_counts[sec] = section_counts.get(sec, 0) + 1
+            if r["class_section"]:
+                c_name = r["class_section"].split("-")[0]
+                class_counts[c_name] = class_counts.get(c_name, 0) + 1
         section_counts = dict(sorted(section_counts.items()))
+        class_counts = dict(sorted(class_counts.items()))
 
         if section:
             if section == "Unassigned":
@@ -162,6 +173,12 @@ def create_app(test_config=None):
                     database.PREDICTION_JOIN + " WHERE s.class_section=? ORDER BY p.prediction_id DESC LIMIT 8",
                     (section,),
                 ).fetchall()
+        elif cls:
+            rows = [r for r in all_rows if r["class_section"] == cls or r["class_section"].startswith(cls + "-")]
+            recent = db.execute(
+                database.PREDICTION_JOIN + " WHERE (s.class_section=? OR s.class_section LIKE ?) ORDER BY p.prediction_id DESC LIMIT 8",
+                (cls, cls + "-%"),
+            ).fetchall()
         else:
             rows = all_rows
             recent = db.execute(
@@ -173,8 +190,8 @@ def create_app(test_config=None):
         total = len(rows)
         at_risk = [r for r in rows if r["predicted_class"] == "At-Risk"][:8]
         return render_template("dashboard.html", counts=counts, total=total,
-                               total_all=len(all_rows), section=section,
-                               section_counts=section_counts,
+                               total_all=len(all_rows), section=section, cls=cls,
+                               section_counts=section_counts, class_counts=class_counts,
                                at_risk=at_risk, recent=recent,
                                accuracy=predictor.model_accuracy())
 
@@ -264,10 +281,16 @@ def create_app(test_config=None):
     @app.route("/sample.csv")
     @login_required(*staff)
     def sample_csv():
-        path = os.path.join(BASE, "data", "sample_students.csv")
+        dataset = request.args.get("dataset", "").strip()
+        files = {
+            "11": "class_11_students.csv",
+            "12": "class_12_students.csv",
+        }
+        fname = files.get(dataset, "sample_students.csv")
+        path = os.path.join(BASE, "data", fname)
         with open(path, newline="") as f:
             return Response(f.read(), mimetype="text/csv",
-                            headers={"Content-Disposition": "attachment; filename=sample_students.csv"})
+                            headers={"Content-Disposition": f"attachment; filename={fname}"})
 
     # ------------------------------------------------------------------ results
     def get_prediction_or_404(pid):
@@ -323,6 +346,9 @@ def create_app(test_config=None):
         db = database.get_db()
         category = request.args.get("category", "")
         section = request.args.get("section", "").strip()
+        cls = request.args.get("cls", "").strip()
+        if section and not cls and section != "Unassigned" and "-" in section:
+            cls = section.split("-")[0]
         batch_id = request.args.get("batch_id", type=int)
 
         sql = database.PREDICTION_JOIN + " WHERE 1=1"
@@ -336,6 +362,9 @@ def create_app(test_config=None):
             else:
                 sql += " AND s.class_section=?"
                 args.append(section)
+        elif cls:
+            sql += " AND (s.class_section=? OR s.class_section LIKE ?)"
+            args.extend([cls, cls + "-%"])
         if batch_id:
             sql += " AND p.batch_id=?"
             args.append(batch_id)
@@ -350,6 +379,13 @@ def create_app(test_config=None):
             " GROUP BY sec ORDER BY sec"
         ).fetchall()
         section_counts = {r["sec"]: r["cnt"] for r in sec_rows}
+        class_counts = {}
+        for sec, cnt in section_counts.items():
+            if sec != "Unassigned":
+                c_name = sec.split("-")[0]
+                class_counts[c_name] = class_counts.get(c_name, 0) + cnt
+        class_counts = dict(sorted(class_counts.items()))
+
         total_all = sum(section_counts.values())
         sections = [r[0] for r in db.execute(
             "SELECT DISTINCT class_section FROM students WHERE class_section<>'' ORDER BY 1")]
@@ -360,9 +396,9 @@ def create_app(test_config=None):
             selected_batch = db.execute("SELECT * FROM upload_batches WHERE batch_id=?", (batch_id,)).fetchone()
 
         return render_template("history.html", rows=rows, category=category,
-                               section=section, sections=sections,
-                               section_counts=section_counts, total_all=total_all,
-                               batches=batches, batch_id=batch_id,
+                               section=section, cls=cls, sections=sections,
+                               section_counts=section_counts, class_counts=class_counts,
+                               total_all=total_all, batches=batches, batch_id=batch_id,
                                selected_batch=selected_batch)
 
     @app.route("/export.csv")
@@ -432,6 +468,50 @@ def create_app(test_config=None):
         return render_template("error.html", code=e.code, message=e.description), e.code
 
     return app
+
+
+def _seed_demo_data(app):
+    """Populate initial multi-class demo data on a non-test database if any demo class is missing."""
+    with app.app_context():
+        db = database.get_db()
+        teacher = db.execute("SELECT user_id FROM users WHERE username='teacher'").fetchone()
+        uid = teacher["user_id"] if teacher else 1
+        demo_files = [
+            ("sample_students.csv", "STU1001"),
+            ("class_11_students.csv", "STU1101"),
+            ("class_12_students.csv", "STU1201"),
+        ]
+        changed = False
+        for fname, marker_sid in demo_files:
+            if db.execute("SELECT 1 FROM students WHERE student_id=?", (marker_sid,)).fetchone():
+                continue
+            path = os.path.join(BASE, "data", fname)
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                rows = list(csv.DictReader(f))
+            cur = db.execute("INSERT INTO upload_batches (filename, uploaded_by) VALUES (?,?)", (fname, uid))
+            batch_id = cur.lastrowid
+            saved_cnt, sections_seen = 0, set()
+            for row in rows:
+                sid = (row.get("student_id") or "").strip()
+                name = (row.get("name") or "").strip()
+                section = (row.get("class_section") or "").strip()
+                clean, errors = predictor.validate_record(row)
+                if not sid or not name or errors:
+                    continue
+                if section:
+                    sections_seen.add(section)
+                result = predictor.predict(clean)
+                database.save_prediction(db, uid, sid, name, section, clean, result, batch_id=batch_id)
+                saved_cnt += 1
+            db.execute(
+                "UPDATE upload_batches SET saved_count=?, sections=? WHERE batch_id=?",
+                (saved_cnt, ", ".join(sorted(sections_seen)), batch_id),
+            )
+            changed = True
+        if changed:
+            db.commit()
 
 
 app = create_app()

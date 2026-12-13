@@ -3,10 +3,12 @@
 {% block content %}
 <div class="mb" style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
   <div>
-    <h1>Dashboard{% if section %} &middot; Class {{ section }}{% endif %}</h1>
+    <h1>Dashboard{% if section %} &middot; Section {{ section }}{% elif cls %} &middot; Class {{ cls }}{% endif %}</h1>
     <p class="sub">
       {% if section %}
-        Showing latest predictions for <strong>Class {{ section }}</strong>.
+        Showing latest predictions for <strong>Section {{ section }}</strong>.
+      {% elif cls %}
+        Showing latest predictions for <strong>Class {{ cls }}</strong> (all sections).
       {% else %}
         Latest prediction for every student across all classes &amp; sections.
       {% endif %}
@@ -14,23 +16,59 @@
   </div>
   {% if section %}
     <a class="btn small ghost" href="{{ url_for('history', section=section) }}">Open {{ section }} history &rarr;</a>
+  {% elif cls %}
+    <a class="btn small ghost" href="{{ url_for('history', cls=cls) }}">Open Class {{ cls }} history &rarr;</a>
   {% endif %}
 </div>
 
 {% if total_all %}
-<div class="section-bar" aria-label="Filter dashboard by class or section">
-  <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Class / Section:</span>
-  <div class="section-pills">
-    <a href="{{ url_for('dashboard') }}" class="section-pill {{ 'active' if not section }}">
-      <span>All Classes</span>
-      <span class="pill-count">{{ total_all }}</span>
-    </a>
-    {% for sec, cnt in section_counts.items() %}
-    <a href="{{ url_for('dashboard', section=sec) }}" class="section-pill {{ 'active' if section == sec }}">
-      <span>{{ sec }}</span>
-      <span class="pill-count">{{ cnt }}</span>
-    </a>
-    {% endfor %}
+<div class="section-bar" aria-label="Filter dashboard by class or section" style="flex-direction:column;align-items:stretch;gap:14px">
+  <form method="get" action="{{ url_for('dashboard') }}" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+    <div class="field" style="margin:0;min-width:170px;flex:1">
+      <label for="dash-cls" style="font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">Select Class</label>
+      <select id="dash-cls" name="cls" onchange="document.getElementById('dash-sec').value=''; this.form.submit()">
+        <option value="">All Classes</option>
+        {% for c_name, cnt in class_counts.items() %}
+          <option value="{{ c_name }}" {{ 'selected' if cls == c_name }}>Class {{ c_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field" style="margin:0;min-width:170px;flex:1">
+      <label for="dash-sec" style="font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">Select Section</label>
+      <select id="dash-sec" name="section" onchange="this.form.submit()">
+        <option value="">All Sections</option>
+        {% for sec, cnt in section_counts.items() %}
+          {% if not cls or sec.startswith(cls + '-') or sec == cls %}
+            <option value="{{ sec }}" {{ 'selected' if section == sec }}>{{ sec }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+    <noscript><button class="btn small" type="submit">Apply</button></noscript>
+    {% if section or cls %}
+      <a class="btn small ghost" href="{{ url_for('dashboard') }}">Reset</a>
+    {% endif %}
+  </form>
+
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px">
+    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:66px">Quick:</span>
+    <div class="section-pills">
+      <a href="{{ url_for('dashboard') }}" class="section-pill {{ 'active' if not section and not cls }}">
+        <span>All Classes</span>
+      </a>
+      {% for c_name, cnt in class_counts.items() %}
+      <a href="{{ url_for('dashboard', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">
+        <span>Class {{ c_name }}</span>
+      </a>
+      {% endfor %}
+      {% for sec, cnt in section_counts.items() %}
+        {% if not cls or sec.startswith(cls + '-') or sec == cls %}
+        <a href="{{ url_for('dashboard', cls=cls, section=sec) if cls else url_for('dashboard', section=sec) }}" class="section-pill {{ 'active' if section == sec }}">
+          <span>{{ sec }}</span>
+        </a>
+        {% endif %}
+      {% endfor %}
+    </div>
   </div>
 </div>
 {% endif %}
@@ -146,7 +184,7 @@
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
     <h2 style="margin:0">Recent predictions</h2>
     {% if recent %}
-      <a class="hint" href="{{ url_for('history', section=section) if section else url_for('history') }}">View all history &rarr;</a>
+      <a class="hint" href="{{ url_for('history', section=section) if section else (url_for('history', cls=cls) if cls else url_for('history')) }}">View all history &rarr;</a>
     {% endif %}
   </div>
   {% if recent %}
