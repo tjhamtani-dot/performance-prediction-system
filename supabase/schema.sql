@@ -51,7 +51,10 @@ CREATE TABLE IF NOT EXISTS predictions (
 CREATE INDEX IF NOT EXISTS idx_records_student ON academic_records(student_id);
 CREATE INDEX IF NOT EXISTS idx_predictions_record ON predictions(record_id);
 CREATE INDEX IF NOT EXISTS idx_predictions_batch ON predictions(batch_id);
+CREATE INDEX IF NOT EXISTS idx_predictions_class ON predictions(predicted_class);
+CREATE INDEX IF NOT EXISTS idx_predictions_generated_at ON predictions(generated_at DESC, prediction_id DESC);
 CREATE INDEX IF NOT EXISTS idx_students_section ON students(class_section);
+CREATE INDEX IF NOT EXISTS idx_students_section_pattern ON students(class_section text_pattern_ops);
 
 -- Lock down direct PostgREST access; the Flask backend connects server-side.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;

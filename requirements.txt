@@ -1,6 +1,8 @@
 Flask>=3.0
+Flask-Compress>=1.15
 python-dotenv>=1.0
 psycopg[binary]>=3.2
+psycopg-pool>=3.2
 scikit-learn==1.9.1
 pandas>=2.0
 numpy>=1.26

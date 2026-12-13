@@ -1,10 +1,12 @@
 """Database layer supporting Supabase (Postgres via DATABASE_URL) with SQLite fallback."""
 from datetime import datetime, timezone
+import atexit
 import os
 import re
 import secrets
 import sqlite3
 import sys
+import threading
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
@@ -183,8 +185,9 @@ class _PgCursor:
 
 
 class _PgConnection:
-    def __init__(self, conn):
+    def __init__(self, conn, pool=None):
         self._conn = conn
+        self._pool = pool
 
     def execute(self, sql, params=()):
         translated = _translate_sql(sql, with_returning=True)
@@ -203,15 +206,55 @@ class _PgConnection:
         self._conn.commit()
 
     def close(self):
-        self._conn.close()
+        if self._conn is None:
+            return
+        conn, self._conn = self._conn, None
+        if self._pool is not None:
+            self._pool.putconn(conn)
+        else:
+            conn.close()
+
+
+_pg_pool = None
+_pg_pool_lock = threading.Lock()
+
+
+def _get_pg_pool():
+    global _pg_pool
+    if _pg_pool is None:
+        with _pg_pool_lock:
+            if _pg_pool is None:
+                from psycopg_pool import ConnectionPool
+
+                _pg_pool = ConnectionPool(
+                    conninfo=os.environ["DATABASE_URL"],
+                    min_size=1,
+                    max_size=5,
+                    check=ConnectionPool.check_connection,
+                    max_idle=300,
+                    max_lifetime=1800,
+                    timeout=10.0,
+                    open=True,
+                )
+    return _pg_pool
+
+
+def close_pg_pool():
+    global _pg_pool
+    with _pg_pool_lock:
+        if _pg_pool is not None:
+            _pg_pool.close()
+            _pg_pool = None
+
+
+atexit.register(close_pg_pool)
 
 
 def get_db():
     if "db" not in g:
         if current_app.config.get("USE_POSTGRES"):
-            import psycopg
-
-            g.db = _PgConnection(psycopg.connect(os.environ["DATABASE_URL"]))
+            pool = _get_pg_pool()
+            g.db = _PgConnection(pool.getconn(), pool=pool)
         else:
             g.db = sqlite3.connect(current_app.config["DATABASE"])
             g.db.row_factory = sqlite3.Row

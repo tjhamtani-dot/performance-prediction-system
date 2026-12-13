@@ -9,6 +9,7 @@ from functools import wraps
 from dotenv import load_dotenv
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
+from flask_compress import Compress
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db as database
@@ -46,10 +47,21 @@ def create_app(test_config=None):
         MAX_CONTENT_LENGTH=1024 * 1024,  # 1 MB upload cap
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SEND_FILE_MAX_AGE_DEFAULT=31536000,
+        COMPRESS_MIMETYPES=[
+            "text/html",
+            "text/css",
+            "text/javascript",
+            "application/javascript",
+            "application/json",
+        ],
+        COMPRESS_ALGORITHM=["gzip"],
+        COMPRESS_MIN_SIZE=500,
     )
     if test_config:
         app.config.update(test_config)
     app.config["SESSION_COOKIE_SECURE"] = not (app.config.get("TESTING") or database.is_dev_mode(app))
+    Compress(app)
     database.init_db(app)
 
     if not app.config.get("TESTING") and database.is_dev_mode(app):
@@ -65,15 +77,26 @@ def create_app(test_config=None):
 
     @app.before_request
     def load_user_and_check_csrf():
+        if request.endpoint == "static" and request.method == "GET":
+            g.user = None
+            return
         uid = session.get("user_id")
         g.user = None
         if uid is not None:
             g.user = database.get_db().execute(
-                "SELECT * FROM users WHERE user_id=?", (uid,)).fetchone()
+                "SELECT user_id, username, name, role, student_id FROM users WHERE user_id=?",
+                (uid,),
+            ).fetchone()
         if request.method == "POST":
             sent = request.form.get("_csrf") or request.headers.get("X-CSRF-Token")
             if not sent or not secrets.compare_digest(sent, session.get("_csrf", "")):
                 abort(400, "Invalid or missing CSRF token.")
+
+    @app.after_request
+    def add_static_cache_headers(response):
+        if request.endpoint == "static" and response.status_code == 200 and not app.debug:
+            response.headers["Cache-Control"] = "public, max-age=31536000"
+        return response
 
     def login_required(*roles):
         def deco(fn):
@@ -106,11 +129,21 @@ def create_app(test_config=None):
         clean, feat_errors = predictor.validate_record(src)
         return sid, name, section, clean, errors + feat_errors
 
-    def latest_predictions_sql(where="", order="p.generated_at DESC, p.prediction_id DESC"):
-        return (database.PREDICTION_JOIN +
-                " WHERE p.prediction_id IN (SELECT MAX(p2.prediction_id) FROM predictions p2"
-                " JOIN academic_records r2 ON r2.record_id=p2.record_id GROUP BY r2.student_id)"
-                + where + " ORDER BY " + order)
+    def latest_predictions_sql(where="", order="generated_at DESC, prediction_id DESC"):
+        return (
+            "SELECT prediction_id, predicted_class, confidence, recommendation, generated_at,"
+            "       attendance, assignment_score, previous_grade, study_hours,"
+            "       student_id, name, class_section"
+            " FROM ("
+            "   SELECT p.prediction_id, p.predicted_class, p.confidence, p.recommendation, p.generated_at,"
+            "          r.attendance, r.assignment_score, r.previous_grade, r.study_hours,"
+            "          s.student_id, s.name, s.class_section,"
+            "          ROW_NUMBER() OVER (PARTITION BY r.student_id ORDER BY p.prediction_id DESC) AS rn"
+            "   FROM predictions p"
+            "   JOIN academic_records r ON r.record_id = p.record_id"
+            "   JOIN students s ON s.student_id = r.student_id"
+            " ) t WHERE rn = 1" + where + " ORDER BY " + order
+        )
 
     def csv_safe(v):
         s = str(v)
@@ -123,7 +156,7 @@ def create_app(test_config=None):
             username = (request.form.get("username") or "").strip().lower()
             password = request.form.get("password") or ""
             user = database.get_db().execute(
-                "SELECT * FROM users WHERE username=?", (username,)).fetchone()
+                "SELECT user_id, password_hash FROM users WHERE username=?", (username,)).fetchone()
             if user and check_password_hash(user["password_hash"], password):
                 session.clear()
                 session["user_id"] = user["user_id"]
@@ -391,13 +424,14 @@ def create_app(test_config=None):
         class_counts = dict(sorted(class_counts.items()))
 
         total_all = sum(section_counts.values())
-        sections = [r[0] for r in db.execute(
-            "SELECT DISTINCT class_section FROM students WHERE class_section<>'' ORDER BY 1")]
+        sections = sorted(sec for sec in section_counts if sec != "Unassigned")
 
         batches = recent_batches(db, limit=15)
         selected_batch = None
         if batch_id:
-            selected_batch = db.execute("SELECT * FROM upload_batches WHERE batch_id=?", (batch_id,)).fetchone()
+            selected_batch = next((b for b in batches if b["batch_id"] == batch_id), None)
+            if selected_batch is None:
+                selected_batch = db.execute("SELECT * FROM upload_batches WHERE batch_id=?", (batch_id,)).fetchone()
 
         return render_template("history.html", rows=rows, category=category,
                                section=section, cls=cls, sections=sections,

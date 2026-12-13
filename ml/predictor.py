@@ -6,9 +6,10 @@ PredictionEngine.predict -> predict
 ReportGenerator          -> recommendation_for / build_report
 """
 import os
+import threading
 
 import joblib
-import pandas as pd
+import numpy as np
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(BASE, "ml", "model.joblib")
@@ -29,15 +30,25 @@ RECOMMENDATIONS = {
 }
 
 _bundle = None
+_load_lock = threading.Lock()
 
 
 def _load():
     global _bundle
     if _bundle is None:
-        if not os.path.exists(MODEL_PATH):
-            from ml.train_model import train
-            train()
-        _bundle = joblib.load(MODEL_PATH)
+        with _load_lock:
+            if _bundle is None:
+                if not os.path.exists(MODEL_PATH):
+                    from ml.train_model import train
+                    train()
+                bundle = joblib.load(MODEL_PATH)
+                model = bundle.get("model")
+                if model is not None:
+                    if hasattr(model, "n_jobs"):
+                        model.n_jobs = 1
+                    if hasattr(model, "feature_names_in_"):
+                        del model.feature_names_in_
+                _bundle = bundle
     return _bundle
 
 
@@ -70,7 +81,7 @@ def predict(clean):
     """clean: dict with the four validated features. Returns dict."""
     b = _load()
     model = b["model"]
-    X = pd.DataFrame([[clean[f] for f in FEATURES]], columns=FEATURES)
+    X = np.array([[clean[f] for f in FEATURES]], dtype=np.float64)
     proba = model.predict_proba(X)[0]
     idx = int(proba.argmax())
     label = str(model.classes_[idx])
