@@ -6,12 +6,15 @@ import re
 import secrets
 from functools import wraps
 
+from dotenv import load_dotenv
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db as database
 from ml import predictor
+
+load_dotenv()
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 MAX_BATCH_ROWS = 500
@@ -125,7 +128,7 @@ def create_app(test_config=None):
                 session["user_id"] = user["user_id"]
                 return redirect(url_for("home"))
             flash("Invalid username or password.", "error")
-        return render_template("login.html")
+        return render_template("login.html", show_demo=database.is_dev_mode(app))
 
     @app.route("/logout", methods=["POST"])
     def logout():

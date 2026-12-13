@@ -3,6 +3,8 @@
 SQLite keeps the project runnable with zero setup. To move to MySQL/PostgreSQL
 (as in the SRS), only this file needs to change.
 """
+import os
+import secrets
 import sqlite3
 
 from flask import current_app, g
@@ -54,7 +56,33 @@ CREATE TABLE IF NOT EXISTS predictions (
 CREATE INDEX IF NOT EXISTS idx_records_student ON academic_records(student_id);
 """
 
-DEFAULT_STUDENT_PASSWORD = "student123"
+DEMO_DEFAULT_STUDENT_PASSWORD = "student123"
+
+
+def is_dev_mode(app=None):
+    """Return True when running in debug, testing, or development mode."""
+    if app is not None and (app.debug or app.config.get("TESTING")):
+        return True
+    if os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes"):
+        return True
+    env = (os.environ.get("FLASK_ENV") or os.environ.get("APP_ENV") or "").lower()
+    return env in ("development", "dev", "local")
+
+
+def _resolve_password(env_var, demo_default, dev_mode, label, logger=None):
+    """Read password from env, fall back to demo default in dev, or generate once in prod."""
+    val = os.environ.get(env_var)
+    if val:
+        return val
+    if dev_mode:
+        return demo_default
+    generated = secrets.token_urlsafe(16)
+    msg = f"[SECURITY] {env_var} not set in production; generated {label} password: {generated}"
+    if logger is not None:
+        logger.warning(msg)
+    else:
+        print(msg, flush=True)
+    return generated
 
 
 def get_db():
@@ -75,6 +103,10 @@ def init_db(app):
     """Create tables and seed demo accounts if the DB is empty."""
     app.teardown_appcontext(close_db)
     with app.app_context():
+        dev_mode = is_dev_mode(app)
+        app.config["DEFAULT_STUDENT_PASSWORD"] = _resolve_password(
+            "DEFAULT_STUDENT_PASSWORD", DEMO_DEFAULT_STUDENT_PASSWORD, dev_mode, "default student", app.logger
+        )
         db = get_db()
         db.executescript(SCHEMA)
         try:
@@ -82,11 +114,13 @@ def init_db(app):
         except sqlite3.OperationalError:
             pass
         if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
+            admin_pw = _resolve_password("ADMIN_PASSWORD", "admin123", dev_mode, "admin", app.logger)
+            teacher_pw = _resolve_password("TEACHER_PASSWORD", "teacher123", dev_mode, "teacher", app.logger)
             db.executemany(
                 "INSERT INTO users (username, password_hash, name, role) VALUES (?,?,?,?)",
                 [
-                    ("admin", generate_password_hash("admin123"), "Administrator", "admin"),
-                    ("teacher", generate_password_hash("teacher123"), "Jaya Jain", "teacher"),
+                    ("admin", generate_password_hash(admin_pw), "Administrator", "admin"),
+                    ("teacher", generate_password_hash(teacher_pw), "Jaya Jain", "teacher"),
                 ],
             )
             db.commit()
@@ -97,9 +131,19 @@ def ensure_student_account(db, student_id, name):
     username = student_id.lower()
     if db.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
         return
+    student_pw = current_app.config.get("DEFAULT_STUDENT_PASSWORD")
+    if not student_pw:
+        student_pw = _resolve_password(
+            "DEFAULT_STUDENT_PASSWORD",
+            DEMO_DEFAULT_STUDENT_PASSWORD,
+            is_dev_mode(current_app),
+            "default student",
+            current_app.logger,
+        )
+        current_app.config["DEFAULT_STUDENT_PASSWORD"] = student_pw
     db.execute(
         "INSERT INTO users (username, password_hash, name, role, student_id) VALUES (?,?,?,?,?)",
-        (username, generate_password_hash(DEFAULT_STUDENT_PASSWORD), name, "student", student_id),
+        (username, generate_password_hash(student_pw), name, "student", student_id),
     )
 
 
