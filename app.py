@@ -49,6 +49,7 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+    app.config["SESSION_COOKIE_SECURE"] = not (app.config.get("TESTING") or database.is_dev_mode(app))
     database.init_db(app)
 
     if not app.config.get("TESTING") and database.is_dev_mode(app):
