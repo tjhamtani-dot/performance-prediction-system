@@ -461,6 +461,15 @@ def create_app(test_config=None):
             return jsonify(errors=errors), 400
         return jsonify(predictor.predict(clean))
 
+    @app.route("/healthz")
+    def healthz():
+        """Public health check: verifies database connectivity without exposing details."""
+        try:
+            database.get_db().execute("SELECT 1").fetchone()
+        except Exception:
+            return jsonify(status="error"), 503
+        return jsonify(status="ok"), 200
+
     # ------------------------------------------------------------------ errors
     @app.errorhandler(400)
     @app.errorhandler(403)

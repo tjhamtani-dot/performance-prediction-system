@@ -231,3 +231,18 @@ def test_api_requires_auth_and_validates(client):
     teacher(client)
     r = client.post("/api/predict", json={"attendance": -1}, headers={"X-CSRF-Token": token(client)})
     assert r.status_code == 400 and "errors" in r.get_json()
+
+
+def test_healthz_public_and_handles_db_error(client, monkeypatch):
+    r = client.get("/healthz")
+    assert r.status_code == 200
+    assert r.get_json() == {"status": "ok"}
+
+    def broken_db():
+        raise RuntimeError("secret db connection string or stack detail")
+
+    monkeypatch.setattr("db.get_db", broken_db)
+    r_err = client.get("/healthz")
+    assert r_err.status_code == 503
+    assert r_err.get_json() == {"status": "error"}
+    assert b"secret db connection" not in r_err.data
