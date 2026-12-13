@@ -1,14 +1,21 @@
-"""SQLite data layer. Schema follows the ER diagram from Experiment 2.
-
-SQLite keeps the project runnable with zero setup. To move to MySQL/PostgreSQL
-(as in the SRS), only this file needs to change.
-"""
+"""Database layer supporting Supabase (Postgres via DATABASE_URL) with SQLite fallback."""
+from datetime import datetime, timezone
 import os
+import re
 import secrets
 import sqlite3
+import sys
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
+
+_INSERT_PK = {
+    "users": "user_id",
+    "academic_records": "record_id",
+    "upload_batches": "batch_id",
+    "predictions": "prediction_id",
+}
+_INSERT_RE = re.compile(r"^\s*INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)\b", re.IGNORECASE)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -85,11 +92,130 @@ def _resolve_password(env_var, demo_default, dev_mode, label, logger=None):
     return generated
 
 
+def _use_postgres(app=None):
+    """Use Postgres when DATABASE_URL is set and not running isolated tests."""
+    if "pytest" in sys.modules:
+        return False
+    if app is not None and app.config.get("TESTING"):
+        return False
+    return bool(os.environ.get("DATABASE_URL"))
+
+
+def _normalize_val(v):
+    if isinstance(v, datetime):
+        if v.tzinfo is not None:
+            v = v.astimezone(timezone.utc)
+        return v.strftime("%Y-%m-%d %H:%M:%S")
+    return v
+
+
+def _translate_sql(sql, with_returning=True):
+    """Convert SQLite ? placeholders to Postgres %s and add RETURNING for identity PKs."""
+    out = []
+    in_quote = False
+    i = 0
+    while i < len(sql):
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_quote and i + 1 < len(sql) and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_quote = not in_quote
+        elif ch == "?" and not in_quote:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    translated = "".join(out)
+    if with_returning and "RETURNING" not in translated.upper():
+        m = _INSERT_RE.match(translated)
+        if m and m.group(1).lower() in _INSERT_PK:
+            translated = translated.rstrip().rstrip(";") + f" RETURNING {_INSERT_PK[m.group(1).lower()]}"
+    return translated
+
+
+class _PgRow:
+    """Row wrapper supporting both key (row['col']) and index (row[0]) access."""
+
+    __slots__ = ("_data", "_values")
+
+    def __init__(self, columns, values):
+        norm = tuple(_normalize_val(v) for v in values)
+        self._values = norm
+        self._data = dict(zip(columns, norm))
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return self._data[key]
+
+    def get(self, key, default=None):
+        return self._data.get(key, default)
+
+    def keys(self):
+        return self._data.keys()
+
+    def __contains__(self, key):
+        return key in self._data
+
+
+class _PgCursor:
+    def __init__(self, cur, returning_pk=False):
+        self._cur = cur
+        self._cols = [d.name for d in cur.description] if cur.description else []
+        self.lastrowid = None
+        if returning_pk and cur.description:
+            row = cur.fetchone()
+            self.lastrowid = row[0] if row else None
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        return _PgRow(self._cols, row) if row is not None else None
+
+    def fetchall(self):
+        return [_PgRow(self._cols, r) for r in self._cur.fetchall()]
+
+    def __iter__(self):
+        for r in self._cur:
+            yield _PgRow(self._cols, r)
+
+
+class _PgConnection:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        translated = _translate_sql(sql, with_returning=True)
+        returning_pk = translated != _translate_sql(sql, with_returning=False)
+        cur = self._conn.cursor()
+        cur.execute(translated, tuple(params))
+        return _PgCursor(cur, returning_pk=returning_pk)
+
+    def executemany(self, sql, seq_of_params):
+        translated = _translate_sql(sql, with_returning=False)
+        cur = self._conn.cursor()
+        cur.executemany(translated, [tuple(p) for p in seq_of_params])
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
+        if current_app.config.get("USE_POSTGRES"):
+            import psycopg
+
+            g.db = _PgConnection(psycopg.connect(os.environ["DATABASE_URL"]))
+        else:
+            g.db = sqlite3.connect(current_app.config["DATABASE"])
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
 
 
@@ -100,7 +226,9 @@ def close_db(_exc=None):
 
 
 def init_db(app):
-    """Create tables and seed demo accounts if the DB is empty."""
+    """Create tables (SQLite) and seed demo/initial accounts if the users table is empty."""
+    use_pg = _use_postgres(app)
+    app.config["USE_POSTGRES"] = use_pg
     app.teardown_appcontext(close_db)
     with app.app_context():
         dev_mode = is_dev_mode(app)
@@ -108,11 +236,12 @@ def init_db(app):
             "DEFAULT_STUDENT_PASSWORD", DEMO_DEFAULT_STUDENT_PASSWORD, dev_mode, "default student", app.logger
         )
         db = get_db()
-        db.executescript(SCHEMA)
-        try:
-            db.execute("ALTER TABLE predictions ADD COLUMN batch_id INTEGER REFERENCES upload_batches(batch_id)")
-        except sqlite3.OperationalError:
-            pass
+        if not use_pg:
+            db.executescript(SCHEMA)
+            try:
+                db.execute("ALTER TABLE predictions ADD COLUMN batch_id INTEGER REFERENCES upload_batches(batch_id)")
+            except sqlite3.OperationalError:
+                pass
         if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             admin_pw = _resolve_password("ADMIN_PASSWORD", "admin123", dev_mode, "admin", app.logger)
             teacher_pw = _resolve_password("TEACHER_PASSWORD", "teacher123", dev_mode, "teacher", app.logger)

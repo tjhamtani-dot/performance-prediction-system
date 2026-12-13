@@ -51,7 +51,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
     database.init_db(app)
 
-    if not app.config.get("TESTING"):
+    if not app.config.get("TESTING") and database.is_dev_mode(app):
         _seed_demo_data(app)
 
     # ------------------------------------------------------------------ helpers
