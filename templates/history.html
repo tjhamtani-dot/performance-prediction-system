@@ -1,5 +1,19 @@
 {% extends "base.html" %}
-{% block title %}History - Student Performance Prediction{% endblock %}
+{% block title %}History - Performance Predictor{% endblock %}
+
+{% macro risk_badge(category) -%}
+<span class="badge {{ category }}">
+  {%- if category == 'High' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+  {%- elif category == 'Average' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  {%- else -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  {%- endif -%}
+  <span>{{ category }}</span>
+</span>
+{%- endmacro %}
+
 {% block content %}
 <div class="mb">
   <h1>Prediction history{% if section %} &middot; Section {{ section }}{% elif cls %} &middot; Class {{ cls }}{% endif %}</h1>
@@ -7,28 +21,22 @@
 </div>
 
 {% if total_all %}
-<div class="section-bar" aria-label="Filter history by class or section" style="flex-direction:column;align-items:flex-start;gap:10px">
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%">
-    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:74px">Class:</span>
+<div class="section-bar" aria-label="Filter history by class or section">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%">
+    <span class="hint" style="font-weight:500;min-width:60px">Class</span>
     <div class="section-pills">
-      <a href="{{ url_for('history', category=category) if category else url_for('history') }}" class="section-pill {{ 'active' if not section and not cls and not batch_id }}">
-        <span>All Classes</span>
-      </a>
+      <a href="{{ url_for('history', category=category) if category else url_for('history') }}" class="section-pill {{ 'active' if not section and not cls and not batch_id }}">All classes</a>
       {% for c_name, cnt in class_counts.items() %}
-      <a href="{{ url_for('history', cls=c_name, category=category) if category else url_for('history', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">
-        <span>Class {{ c_name }}</span>
-      </a>
+        <a href="{{ url_for('history', cls=c_name, category=category) if category else url_for('history', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">Class {{ c_name }}</a>
       {% endfor %}
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%">
-    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:74px">Section:</span>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%">
+    <span class="hint" style="font-weight:500;min-width:60px">Section</span>
     <div class="section-pills">
       {% for sec, cnt in section_counts.items() %}
         {% if not cls or sec.startswith(cls + '-') or sec == cls %}
-        <a href="{{ url_for('history', cls=cls, section=sec, category=category) if (cls and category) else (url_for('history', cls=cls, section=sec) if cls else (url_for('history', section=sec, category=category) if category else url_for('history', section=sec))) }}" class="section-pill {{ 'active' if section == sec }}">
-          <span>{{ sec }}</span>
-        </a>
+          <a href="{{ url_for('history', cls=cls, section=sec, category=category) if (cls and category) else (url_for('history', cls=cls, section=sec) if cls else (url_for('history', section=sec, category=category) if category else url_for('history', section=sec))) }}" class="section-pill {{ 'active' if section == sec }}">{{ sec }}</a>
         {% endif %}
       {% endfor %}
     </div>
@@ -37,9 +45,9 @@
 {% endif %}
 
 {% if batches %}
-<div class="card mb" style="padding:18px 22px">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap">
-    <h2 style="margin:0;font-size:15px">CSV Upload History</h2>
+<section class="card mb" style="padding:16px 20px" aria-labelledby="csv-history-heading">
+  <div class="card-head" style="margin-bottom:12px">
+    <h2 id="csv-history-heading" style="font-size:15px">CSV upload history</h2>
     {% if selected_batch %}
       <a class="btn small ghost" href="{{ url_for('history') }}">Clear CSV filter</a>
     {% endif %}
@@ -49,16 +57,16 @@
     <a href="{{ url_for('history', batch_id=b.batch_id) }}" class="batch-chip {{ 'active' if batch_id == b.batch_id }}">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <strong style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ b.filename }}</strong>
-        <span class="badge High" style="font-size:11px">{{ b.saved_count }}</span>
+        <span class="hint tabular">{{ b.saved_count }}</span>
       </div>
-      <div class="hint">{{ b.sections or 'All sections' }} &middot; {{ b.uploaded_at }}</div>
+      <div class="hint tabular">{{ b.sections or 'All sections' }} &middot; {{ b.uploaded_at }}</div>
     </a>
     {% endfor %}
   </div>
-</div>
+</section>
 {% endif %}
 
-<div class="card">
+<section class="card" aria-label="Prediction records">
   <form method="get" class="filters">
     <div class="field">
       <label for="category">Category</label>
@@ -80,23 +88,23 @@
       </select>
     </div>
 
-    <div style="display:flex;gap:8px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn small" type="submit">Filter</button>
       <a class="btn small ghost" href="{{ url_for('export_csv') }}">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
         Export all (CSV)
       </a>
     </div>
   </form>
 
-  <div class="table-toolbar" style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">
-    <div style="font-size:13.5px;color:var(--muted)">
+  <div class="table-toolbar" style="border-top:1px solid var(--line);padding-top:16px">
+    <div class="hint tabular">
       Showing <strong>{{ rows | length }}</strong> records
     </div>
     {% if rows %}
     <div class="search-input-wrap">
-      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" placeholder="Instant table search..." data-table-search="history-table" aria-label="Search history table">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" placeholder="Filter records" data-table-search="history-table" aria-label="Filter history table">
     </div>
     {% endif %}
   </div>
@@ -108,14 +116,14 @@
         <tr>
           <th data-sortable>Student</th>
           <th data-sortable>Class</th>
-          <th data-sortable>Attend.</th>
-          <th data-sortable>Assign.</th>
-          <th data-sortable>Prev.</th>
-          <th data-sortable>Study h</th>
+          <th data-sortable class="num-cell">Attend.</th>
+          <th data-sortable class="num-cell">Assign.</th>
+          <th data-sortable class="num-cell">Prev.</th>
+          <th data-sortable class="num-cell">Study h</th>
           <th data-sortable>Category</th>
-          <th data-sortable>Conf.</th>
-          <th data-sortable>When (UTC)</th>
-          <th></th>
+          <th data-sortable class="num-cell">Conf.</th>
+          <th data-sortable>Recorded (UTC)</th>
+          <th class="num-cell">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -123,17 +131,17 @@
         <tr>
           <td>
             <a class="student-link" href="{{ url_for('result', pid=r.prediction_id) }}">{{ r.name }}</a>
-            <span class="hint">({{ r.student_id }})</span>
+            <span class="student-meta">({{ r.student_id }})</span>
           </td>
           <td>{{ r.class_section or '-' }}</td>
-          <td>{{ r.attendance }}%</td>
-          <td>{{ r.assignment_score }}</td>
-          <td>{{ r.previous_grade }}</td>
-          <td>{{ r.study_hours }}</td>
-          <td><span class="badge {{ r.predicted_class }}">{{ r.predicted_class }}</span></td>
-          <td>{{ (r.confidence * 100) | round(0) | int }}%</td>
-          <td class="hint">{{ r.generated_at }}</td>
-          <td style="text-align:right">
+          <td class="num-cell">{{ r.attendance }}%</td>
+          <td class="num-cell">{{ r.assignment_score }}</td>
+          <td class="num-cell">{{ r.previous_grade }}</td>
+          <td class="num-cell">{{ r.study_hours }}</td>
+          <td>{{ risk_badge(r.predicted_class) }}</td>
+          <td class="num-cell">{{ (r.confidence * 100) | round(0) | int }}%</td>
+          <td class="hint tabular">{{ r.generated_at }}</td>
+          <td class="num-cell">
             <a class="btn small ghost" href="{{ url_for('result', pid=r.prediction_id) }}">View</a>
           </td>
         </tr>
@@ -142,7 +150,7 @@
     </table>
   </div>
   {% else %}
-    <p class="empty">No predictions match.</p>
+    <p class="empty">No predictions match the selected filters.</p>
   {% endif %}
-</div>
+</section>
 {% endblock %}

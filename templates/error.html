@@ -1,14 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Error {{ code }} - Student Performance Prediction{% endblock %}
+{% block title %}Error {{ code }} - Performance Predictor{% endblock %}
 {% block content %}
-<div class="card" style="max-width:520px;margin:60px auto;text-align:center;padding:48px 32px">
-  <div style="width:56px;height:56px;border-radius:50%;background:var(--risk-bg);color:var(--risk);display:inline-flex;align-items:center;justify-content:center;margin-bottom:20px">
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+<section class="card empty-state" style="max-width:500px;margin:48px auto" aria-labelledby="error-heading">
+  <div class="empty-state-icon" style="background:var(--risk-bg);border-color:var(--risk-border);color:var(--risk-text)" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
   </div>
-  <h1 style="font-size:36px;margin-bottom:8px">{{ code }}</h1>
-  <p class="sub" style="font-size:16px;margin-bottom:28px">{{ message }}</p>
-  <div>
+  <h1 id="error-heading" class="tabular" style="font-size:28px">Error {{ code }}</h1>
+  <p>{{ message }}</p>
+  <div class="actions" style="margin-top:4px;justify-content:center">
     <a class="btn" href="{{ url_for('home') }}">Back to home</a>
   </div>
-</div>
+</section>
 {% endblock %}

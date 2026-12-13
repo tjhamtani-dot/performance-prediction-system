@@ -1,42 +1,76 @@
 {% extends "base.html" %}
-{% block title %}Dashboard - Student Performance Prediction{% endblock %}
+{% block title %}Dashboard - Performance Predictor{% endblock %}
+
+{% macro risk_badge(category, text=None) -%}
+<span class="badge {{ category }}">
+  {%- if category == 'High' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+  {%- elif category == 'Average' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  {%- else -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  {%- endif -%}
+  <span>{{ text if text is not none else category }}</span>
+</span>
+{%- endmacro %}
+
 {% block content %}
-<div class="mb" style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div class="page-head">
   <div>
     <h1>Dashboard{% if section %} &middot; Section {{ section }}{% elif cls %} &middot; Class {{ cls }}{% endif %}</h1>
     <p class="sub">
       {% if section %}
-        Showing latest predictions for <strong>Section {{ section }}</strong>.
+        Latest predictions for <strong>Section {{ section }}</strong>.
       {% elif cls %}
-        Showing latest predictions for <strong>Class {{ cls }}</strong> (all sections).
+        Latest predictions for <strong>Class {{ cls }}</strong> across all sections.
       {% else %}
-        Latest prediction for every student across all classes &amp; sections.
+        Latest prediction for each student across all classes and sections.
       {% endif %}
     </p>
   </div>
   {% if section %}
-    <a class="btn small ghost" href="{{ url_for('history', section=section) }}">Open {{ section }} history &rarr;</a>
+    <a class="btn small ghost" href="{{ url_for('history', section=section) }}">Open {{ section }} history</a>
   {% elif cls %}
-    <a class="btn small ghost" href="{{ url_for('history', cls=cls) }}">Open Class {{ cls }} history &rarr;</a>
+    <a class="btn small ghost" href="{{ url_for('history', cls=cls) }}">Open Class {{ cls }} history</a>
+  {% else %}
+    <a class="btn small" href="{{ url_for('predict_single') }}">New prediction</a>
   {% endif %}
 </div>
 
-{% if total_all %}
-<div class="section-bar" aria-label="Filter dashboard by class or section" style="flex-direction:column;align-items:stretch;gap:14px">
-  <form method="get" action="{{ url_for('dashboard') }}" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
-    <div class="field" style="margin:0;min-width:170px;flex:1">
-      <label for="dash-cls" style="font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">Select Class</label>
+{% if not total_all %}
+<section class="card empty-state" aria-labelledby="empty-dash-heading">
+  <div class="empty-state-icon" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+      <circle cx="9" cy="7" r="4"></circle>
+      <line x1="19" y1="8" x2="19" y2="14"></line>
+      <line x1="16" y1="11" x2="22" y2="11"></line>
+    </svg>
+  </div>
+  <h2 id="empty-dash-heading">No student predictions yet</h2>
+  <p>Run a single student prediction or upload a class CSV to populate the at-risk list and performance breakdown.</p>
+  <div class="actions" style="margin-top:4px;justify-content:center">
+    <a class="btn" href="{{ url_for('predict_single') }}">Run first prediction</a>
+    <a class="btn ghost" href="{{ url_for('upload') }}">Upload CSV</a>
+  </div>
+</section>
+{% else %}
+
+<div class="section-bar" aria-label="Filter dashboard by class or section">
+  <form method="get" action="{{ url_for('dashboard') }}" class="dash-filter-form">
+    <div class="field">
+      <label for="dash-cls">Class</label>
       <select id="dash-cls" name="cls" onchange="document.getElementById('dash-sec').value=''; this.form.submit()">
-        <option value="">All Classes</option>
+        <option value="">All classes</option>
         {% for c_name, cnt in class_counts.items() %}
           <option value="{{ c_name }}" {{ 'selected' if cls == c_name }}>Class {{ c_name }}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="field" style="margin:0;min-width:170px;flex:1">
-      <label for="dash-sec" style="font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">Select Section</label>
+    <div class="field">
+      <label for="dash-sec">Section</label>
       <select id="dash-sec" name="section" onchange="this.form.submit()">
-        <option value="">All Sections</option>
+        <option value="">All sections</option>
         {% for sec, cnt in section_counts.items() %}
           {% if not cls or sec.startswith(cls + '-') or sec == cls %}
             <option value="{{ sec }}" {{ 'selected' if section == sec }}>{{ sec }}</option>
@@ -50,72 +84,102 @@
     {% endif %}
   </form>
 
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px">
-    <span class="hint" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:66px">Quick:</span>
+  <div class="quick-filter-row">
+    <span class="hint" style="font-weight:500">Quick filter</span>
     <div class="section-pills">
-      <a href="{{ url_for('dashboard') }}" class="section-pill {{ 'active' if not section and not cls }}">
-        <span>All Classes</span>
-      </a>
+      <a href="{{ url_for('dashboard') }}" class="section-pill {{ 'active' if not section and not cls }}">All classes</a>
       {% for c_name, cnt in class_counts.items() %}
-      <a href="{{ url_for('dashboard', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">
-        <span>Class {{ c_name }}</span>
-      </a>
+        <a href="{{ url_for('dashboard', cls=c_name) }}" class="section-pill {{ 'active' if cls == c_name }}">Class {{ c_name }}</a>
       {% endfor %}
       {% for sec, cnt in section_counts.items() %}
         {% if not cls or sec.startswith(cls + '-') or sec == cls %}
-        <a href="{{ url_for('dashboard', cls=cls, section=sec) if cls else url_for('dashboard', section=sec) }}" class="section-pill {{ 'active' if section == sec }}">
-          <span>{{ sec }}</span>
-        </a>
+          <a href="{{ url_for('dashboard', cls=cls, section=sec) if cls else url_for('dashboard', section=sec) }}" class="section-pill {{ 'active' if section == sec }}">{{ sec }}</a>
         {% endif %}
       {% endfor %}
     </div>
   </div>
 </div>
-{% endif %}
 
 <div class="grid cols-4">
-  <div class="stat-card stat-brand stat">
+  <div class="stat-card stat-accent">
     <div class="num" data-counter="{{ total }}">{{ total }}</div>
-    <div class="lbl">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-      Students assessed
-    </div>
+    <div class="lbl">Students assessed</div>
   </div>
-  <div class="stat-card stat-high stat">
-    <div class="num" style="color:var(--high)" data-counter="{{ counts['High'] }}">{{ counts['High'] }}</div>
-    <div class="lbl">
-      <span class="badge High">High</span>
-    </div>
+  <div class="stat-card">
+    <div class="num" data-counter="{{ counts['High'] }}">{{ counts['High'] }}</div>
+    <div class="lbl">{{ risk_badge('High') }}</div>
   </div>
-  <div class="stat-card stat-avg stat">
-    <div class="num" style="color:var(--avg)" data-counter="{{ counts['Average'] }}">{{ counts['Average'] }}</div>
-    <div class="lbl">
-      <span class="badge Average">Average</span>
-    </div>
+  <div class="stat-card">
+    <div class="num" data-counter="{{ counts['Average'] }}">{{ counts['Average'] }}</div>
+    <div class="lbl">{{ risk_badge('Average') }}</div>
   </div>
-  <div class="stat-card stat-risk stat">
-    <div class="num" style="color:var(--risk)" data-counter="{{ counts['At-Risk'] }}">{{ counts['At-Risk'] }}</div>
-    <div class="lbl">
-      <span class="badge At-Risk">At-Risk</span>
-    </div>
+  <div class="stat-card">
+    <div class="num" data-counter="{{ counts['At-Risk'] }}">{{ counts['At-Risk'] }}</div>
+    <div class="lbl">{{ risk_badge('At-Risk') }}</div>
   </div>
 </div>
 
-<div class="grid cols-2 mt">
-  <div class="card">
-    <h2>Performance distribution</h2>
+<div class="grid cols-dash-focus mt">
+  <section class="card" aria-labelledby="at-risk-heading">
+    <div class="card-head">
+      <h2 id="at-risk-heading">Students needing attention</h2>
+      {% if at_risk %}
+        {{ risk_badge('At-Risk', (at_risk | length) ~ ' At-Risk') }}
+      {% else %}
+        {{ risk_badge('High', '0 At-Risk') }}
+      {% endif %}
+    </div>
+    {% if at_risk %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Class</th>
+            <th>Status</th>
+            <th class="num-cell">Confidence</th>
+            <th class="num-cell">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in at_risk %}
+          <tr>
+            <td>
+              <div><strong>{{ r.name }}</strong></div>
+              <div class="student-meta">{{ r.student_id }}</div>
+            </td>
+            <td>{{ r.class_section or '-' }}</td>
+            <td>{{ risk_badge('At-Risk') }}</td>
+            <td class="num-cell">{{ (r.confidence * 100) | round(0) | int }}%</td>
+            <td class="num-cell">
+              <a class="btn small ghost" href="{{ url_for('result', pid=r.prediction_id) }}">View</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="empty">No students are currently flagged as At-Risk in this filter.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="dist-heading">
+    <div class="card-head">
+      <h2 id="dist-heading">Performance distribution</h2>
+    </div>
     {% if total %}
       <div class="donut-card-inner">
         <div id="donut-chart"
              data-high="{{ counts['High'] }}"
              data-avg="{{ counts['Average'] }}"
              data-risk="{{ counts['At-Risk'] }}"
-             aria-label="Performance distribution donut chart">
+             aria-label="Performance distribution chart">
         </div>
-        <div class="dist" style="flex:1">
+        <div class="dist" style="flex:1;width:100%">
           {% for k in ['High', 'Average', 'At-Risk'] %}
           <div class="line">
-            <span class="badge {{ k }}">{{ k }}</span>
+            {{ risk_badge(k) }}
             <div class="bar">
               <span class="{{ k }}" style="width: {{ (counts[k] * 100 / total) | round(1) }}%"></span>
             </div>
@@ -125,66 +189,23 @@
         </div>
       </div>
     {% else %}
-      <p class="empty">No predictions yet. <a href="{{ url_for('predict_single') }}">Make the first one</a> or <a href="{{ url_for('upload') }}">upload a CSV</a>.</p>
+      <p class="empty">No predictions match this filter.</p>
     {% endif %}
 
     {% if accuracy %}
-      <p class="hint" style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-        Model accuracy on held-out test data: <strong>{{ (accuracy * 100) | round(1) }}%</strong>
-      </p>
+      <div class="card-foot-note hint">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        <span>Held-out model accuracy: <strong class="tabular">{{ (accuracy * 100) | round(1) }}%</strong></span>
+      </div>
     {% endif %}
-  </div>
-
-  <div class="card">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-      <h2 style="margin:0">Students needing attention</h2>
-      {% if at_risk %}<span class="badge At-Risk">{{ at_risk | length }} At-Risk</span>{% endif %}
-    </div>
-    {% if at_risk %}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Student</th>
-            <th>Class</th>
-            <th>Confidence</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for r in at_risk %}
-          <tr>
-            <td>
-              <div style="font-weight:600">{{ r.name }}</div>
-              <div class="hint">{{ r.student_id }}</div>
-            </td>
-            <td>{{ r.class_section or '-' }}</td>
-            <td>
-              <div style="display:flex;align-items:center;gap:8px">
-                <div class="bar" style="width:50px"><span class="At-Risk" style="width:{{ (r.confidence * 100) | round(0) | int }}%"></span></div>
-                <span>{{ (r.confidence * 100) | round(0) | int }}%</span>
-              </div>
-            </td>
-            <td style="text-align:right">
-              <a class="btn small ghost" href="{{ url_for('result', pid=r.prediction_id) }}">View</a>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-      <p class="empty">No at-risk students right now.</p>
-    {% endif %}
-  </div>
+  </section>
 </div>
 
-<div class="card mt">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-    <h2 style="margin:0">Recent predictions</h2>
+<section class="card mt" aria-labelledby="recent-heading">
+  <div class="card-head">
+    <h2 id="recent-heading">Recent predictions</h2>
     {% if recent %}
-      <a class="hint" href="{{ url_for('history', section=section) if section else (url_for('history', cls=cls) if cls else url_for('history')) }}">View all history &rarr;</a>
+      <a class="btn small ghost" href="{{ url_for('history', section=section) if section else (url_for('history', cls=cls) if cls else url_for('history')) }}">View all history</a>
     {% endif %}
   </div>
   {% if recent %}
@@ -195,9 +216,9 @@
           <th>Student</th>
           <th>Class</th>
           <th>Category</th>
-          <th>Confidence</th>
-          <th>When (UTC)</th>
-          <th></th>
+          <th class="num-cell">Confidence</th>
+          <th>Recorded (UTC)</th>
+          <th class="num-cell">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -205,20 +226,21 @@
         <tr>
           <td>
             <strong>{{ r.name }}</strong>
-            <span class="hint">({{ r.student_id }})</span>
+            <span class="student-meta">({{ r.student_id }})</span>
           </td>
           <td>{{ r.class_section or '-' }}</td>
-          <td><span class="badge {{ r.predicted_class }}">{{ r.predicted_class }}</span></td>
-          <td>{{ (r.confidence * 100) | round(0) | int }}%</td>
-          <td class="hint">{{ r.generated_at }}</td>
-          <td style="text-align:right"><a class="btn small ghost" href="{{ url_for('result', pid=r.prediction_id) }}">View</a></td>
+          <td>{{ risk_badge(r.predicted_class) }}</td>
+          <td class="num-cell">{{ (r.confidence * 100) | round(0) | int }}%</td>
+          <td class="hint tabular">{{ r.generated_at }}</td>
+          <td class="num-cell"><a class="btn small ghost" href="{{ url_for('result', pid=r.prediction_id) }}">View</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-    <p class="empty">Nothing here yet.</p>
+    <p class="empty">No predictions recorded yet.</p>
   {% endif %}
-</div>
+</section>
+{% endif %}
 {% endblock %}

@@ -1,18 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Batch Results - Student Performance Prediction{% endblock %}
+{% block title %}Batch Results - Performance Predictor{% endblock %}
+
+{% macro risk_badge(category) -%}
+<span class="badge {{ category }}">
+  {%- if category == 'High' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+  {%- elif category == 'Average' -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  {%- else -%}
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  {%- endif -%}
+  <span>{{ category }}</span>
+</span>
+{%- endmacro %}
+
 {% block content %}
 <div class="mb">
   <h1>Batch results</h1>
-  <p class="sub">{{ saved | length }} predicted &middot; {{ rejected | length }} rejected</p>
+  <p class="sub tabular">{{ saved | length }} predicted &middot; {{ rejected | length }} rejected</p>
 </div>
 
 {% if rejected %}
-<div class="card" style="margin-bottom:24px;border-left:4px solid var(--risk)">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-    <h2 style="margin:0;color:var(--risk)">Rejected rows ({{ rejected | length }})</h2>
-    <span class="badge At-Risk">Validation errors</span>
+<section class="card mb card-alert-risk" aria-labelledby="rejected-heading">
+  <div class="card-head">
+    <h2 id="rejected-heading" style="color:var(--risk-text)">Rejected rows ({{ rejected | length }})</h2>
+    <span class="badge At-Risk">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>Validation errors</span>
+    </span>
   </div>
-  <p class="hint">The following rows had invalid or missing data and were not processed.</p>
+  <p class="hint" style="margin-bottom:14px">These rows had invalid or missing data and were not saved.</p>
   <div class="table-wrap">
     <table>
       <thead>
@@ -26,23 +43,23 @@
         {% for r in rejected %}
         <tr>
           <td><code>Line {{ r.line }}</code></td>
-          <td>{{ r.student_id or '-' }}</td>
-          <td style="color:var(--risk)">{{ r.errors }}</td>
+          <td class="student-meta">{{ r.student_id or '-' }}</td>
+          <td style="color:var(--risk-text)">{{ r.errors }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</div>
+</section>
 {% endif %}
 
-<div class="card">
+<section class="card" aria-labelledby="batch-predictions-heading">
   <div class="table-toolbar">
-    <h2 style="margin:0">Predictions</h2>
+    <h2 id="batch-predictions-heading" style="margin:0">Predictions</h2>
     {% if saved %}
     <div class="search-input-wrap">
-      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" placeholder="Search predictions..." data-table-search="batch-predictions-table" aria-label="Search predictions">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" placeholder="Filter predictions" data-table-search="batch-predictions-table" aria-label="Filter predictions">
     </div>
     {% endif %}
   </div>
@@ -54,8 +71,8 @@
         <tr>
           <th data-sortable>Student</th>
           <th data-sortable>Category</th>
-          <th data-sortable>Confidence</th>
-          <th></th>
+          <th data-sortable class="num-cell">Confidence</th>
+          <th class="num-cell">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -63,11 +80,11 @@
         <tr>
           <td>
             <strong>{{ r.name }}</strong>
-            <span class="hint">({{ r.student_id }})</span>
+            <span class="student-meta">({{ r.student_id }})</span>
           </td>
-          <td><span class="badge {{ r.predicted_class }}">{{ r.predicted_class }}</span></td>
-          <td>{{ (r.confidence * 100) | round(0) | int }}%</td>
-          <td style="text-align:right">
+          <td>{{ risk_badge(r.predicted_class) }}</td>
+          <td class="num-cell">{{ (r.confidence * 100) | round(0) | int }}%</td>
+          <td class="num-cell">
             <a class="btn small ghost" href="{{ url_for('result', pid=r.pid) }}">View</a>
           </td>
         </tr>
@@ -76,9 +93,9 @@
     </table>
   </div>
   {% else %}
-    <p class="empty">No valid rows were found.</p>
+    <p class="empty">No valid rows were found in the uploaded file.</p>
   {% endif %}
-</div>
+</section>
 
 <div class="actions">
   <a class="btn" href="{{ url_for('upload') }}">Upload another file</a>

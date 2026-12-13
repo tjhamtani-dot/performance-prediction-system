@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initThemeToggle();
   initToasts();
   initMobileNav();
+  initMotion();
   initAnimatedCounters();
   initDonutChart();
   initConfidenceGauges();
@@ -41,9 +42,8 @@ function initThemeToggle() {
     document.documentElement.setAttribute('data-theme', theme);
     if (!toggleBtn) return;
     if (theme === 'dark') {
-      // Moon / Night active -> show Sun icon
       toggleBtn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Switch to light mode">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="5"></circle>
           <line x1="12" y1="1" x2="12" y2="3"></line>
           <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -56,14 +56,15 @@ function initThemeToggle() {
         </svg>
       `;
       toggleBtn.title = 'Switch to light mode';
+      toggleBtn.setAttribute('aria-label', 'Switch to light mode');
     } else {
-      // Sun / Day active -> show Moon icon
       toggleBtn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Switch to dark mode">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
         </svg>
       `;
       toggleBtn.title = 'Switch to dark mode';
+      toggleBtn.setAttribute('aria-label', 'Switch to dark mode');
     }
   }
 }
@@ -123,6 +124,47 @@ function initMobileNav() {
       navMenu.classList.remove('nav-open');
     }
   });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && navMenu.classList.contains('nav-open')) {
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      navMenu.classList.remove('nav-open');
+      toggleBtn.focus();
+    }
+  });
+}
+
+/* ==========================================================================
+   3b. Purposeful GSAP Motion (transform & opacity only, reduced-motion safe)
+   ========================================================================== */
+function initMotion() {
+  if (typeof gsap === 'undefined') return;
+
+  const mm = gsap.matchMedia();
+  mm.add('(prefers-reduced-motion: no-preference)', () => {
+    const cards = document.querySelectorAll('[data-animate="card"], main .stat-card, main > .card, main section.card');
+    if (cards.length) {
+      gsap.from(cards, {
+        opacity: 0,
+        y: 10,
+        duration: 0.36,
+        stagger: 0.045,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
+      });
+    }
+
+    const verdict = document.querySelector('.verdict-banner');
+    if (verdict) {
+      gsap.from(verdict, {
+        opacity: 0,
+        y: 12,
+        duration: 0.42,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
+      });
+    }
+  });
 }
 
 /* ==========================================================================
@@ -132,13 +174,33 @@ function initAnimatedCounters() {
   const statNums = document.querySelectorAll('[data-counter]');
   if (!statNums.length) return;
 
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   statNums.forEach((el) => {
     const target = parseFloat(el.getAttribute('data-counter'));
     if (isNaN(target)) return;
 
-    const duration = 850;
-    const startTime = performance.now();
     const isFloat = target % 1 !== 0;
+    if (prefersReduced) {
+      el.textContent = isFloat ? target.toFixed(1) : Math.round(target);
+      return;
+    }
+
+    if (typeof gsap !== 'undefined') {
+      const counter = { val: 0 };
+      gsap.to(counter, {
+        val: target,
+        duration: 0.7,
+        ease: 'power2.out',
+        onUpdate: () => {
+          el.textContent = isFloat ? counter.val.toFixed(1) : Math.round(counter.val);
+        }
+      });
+      return;
+    }
+
+    const duration = 700;
+    const startTime = performance.now();
 
     function update(now) {
       const elapsed = now - startTime;
@@ -280,16 +342,6 @@ function initConfidenceGauges() {
 
     const svg = `
       <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="gauge-svg">
-        <defs>
-          <linearGradient id="gaugeGradient-${category.toLowerCase()}" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.8" />
-            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="1" />
-          </linearGradient>
-          <filter id="gaugeGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-          </filter>
-        </defs>
         <circle
           cx="${size / 2}" cy="${size / 2}" r="${radius}"
           fill="none"
@@ -302,17 +354,16 @@ function initConfidenceGauges() {
         <circle
           cx="${size / 2}" cy="${size / 2}" r="${radius}"
           fill="none"
-          stroke="url(#gaugeGradient-${category.toLowerCase()})"
+          stroke="${strokeColor}"
           stroke-width="${strokeWidth}"
           stroke-linecap="round"
           stroke-dasharray="${arcCircumference} ${2 * Math.PI * radius}"
           stroke-dashoffset="${dashOffset}"
           class="gauge-value"
-          filter="url(#gaugeGlow)"
           transform="rotate(${startAngle} ${size / 2} ${size / 2})"
         />
-        <text x="50%" y="48%" text-anchor="middle" class="gauge-text-val">${(confidence * 100).toFixed(1)}%</text>
-        <text x="50%" y="64%" text-anchor="middle" class="gauge-text-label">Confidence</text>
+        <text x="50%" y="48%" text-anchor="middle" fill="var(--ink)" style="fill:var(--ink)" class="gauge-text-val">${(confidence * 100).toFixed(1)}%</text>
+        <text x="50%" y="64%" text-anchor="middle" fill="var(--muted)" style="fill:var(--muted)" class="gauge-text-label">Confidence</text>
       </svg>
     `;
 
@@ -420,11 +471,17 @@ function initPredictForm() {
     const composite = (att * 0.35) + (assign * 0.35) + (prev * 0.20) + (Math.min(hours, 6) * 1.66);
 
     let est = 'Average';
-    if (composite >= 76) est = 'High';
-    else if (composite < 50) est = 'At-Risk';
+    let icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    if (composite >= 76) {
+      est = 'High';
+      icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+    } else if (composite < 50) {
+      est = 'At-Risk';
+      icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    }
 
     forecastBadge.className = `badge ${est}`;
-    forecastBadge.textContent = `Forecast: ${est}`;
+    forecastBadge.innerHTML = `${icon}<span>Forecast: ${est}</span>`;
   }
 
   form.addEventListener('submit', (e) => {
@@ -466,8 +523,8 @@ function initPredictPresets() {
 
   container.innerHTML = `
     <div class="preset-bar">
-      <span style="font-size:12px;font-weight:600;color:var(--muted)">Quick Load:</span>
-      ${presets.map((p, idx) => `<button type="button" class="preset-chip" data-preset="${idx}">${p.label}</button>`).join('')}
+      <span class="hint" style="font-weight:500">Load sample</span>
+      ${presets.map((p, idx) => `<button type="button" class="preset-chip" data-preset="${idx}">${p.label.replace('Sample: ', '')}</button>`).join('')}
     </div>
   `;
 

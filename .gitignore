@@ -5,3 +5,11 @@ instance/
 ml/model.joblib
 .env
 venv/
+
+# Agent & UI tooling
+.agents/
+.gemini/
+.impeccable/
+.kiro/
+skills-lock.json
+preview/
