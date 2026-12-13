@@ -1,0 +1,21 @@
+student_id,name,class_section,attendance,assignment_score,previous_grade,study_hours
+STU1001,Aarav Mehta,10-A,89.2,82.4,87.4,4.3
+STU1002,Riya Verma,10-A,78.6,69.9,62.9,3.5
+STU1003,Kabir Singh,10-A,37.6,36.9,33.1,0.1
+STU1004,Ananya Gupta,10-A,63.8,65.2,52.0,1.8
+STU1005,Rohan Sharma,10-A,90.0,97.2,83.2,4.3
+STU1006,Ishita Jain,10-A,99.6,80.7,90.7,4.7
+STU1007,Vihaan Patel,10-A,72.3,65.9,66.9,4.0
+STU1008,Saanvi Rao,10-A,39.9,39.3,42.2,0.6
+STU1009,Arjun Nair,10-A,65.8,53.0,51.0,1.7
+STU1010,Diya Kapoor,10-A,90.9,88.8,79.0,4.6
+STU1011,Aditya Joshi,10-B,91.3,84.8,89.7,5.3
+STU1012,Meera Iyer,10-B,73.9,73.2,70.4,4.1
+STU1013,Yash Agarwal,10-B,48.7,34.6,47.7,0.2
+STU1014,Kiara Bansal,10-B,63.7,64.1,52.4,2.2
+STU1015,Dev Malhotra,10-B,80.6,92.7,86.2,4.6
+STU1016,Tanvi Saxena,10-B,98.0,85.0,88.1,5.2
+STU1017,Harsh Tiwari,10-B,79.3,71.3,75.4,4.2
+STU1018,Naina Chopra,10-B,44.6,40.6,33.0,1.1
+STU1019,Karan Mishra,10-B,67.4,67.9,63.2,1.9
+STU1020,Pooja Yadav,10-B,86.2,92.7,74.4,4.4
