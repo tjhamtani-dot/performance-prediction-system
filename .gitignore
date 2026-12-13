@@ -4,3 +4,4 @@ __pycache__/
 instance/
 ml/model.joblib
 .env
+venv/
