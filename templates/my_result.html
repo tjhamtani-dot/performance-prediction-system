@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}My Performance - Student Performance Prediction{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>My predicted performance</h1>
+  <p class="sub">Your latest prediction and how your indicators have evolved over time.</p>
+</div>
+
+{% if rows %}
+  {% set p = rows[0] %}
+  <div class="verdict-banner {{ p.predicted_class }}">
+    <div>
+      <div style="font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:0.06em;color:var(--muted);margin-bottom:6px">Latest Assessment</div>
+      <div class="verdict-title {{ p.predicted_class }}">
+        <span>{{ p.predicted_class }}</span>
+        <span class="badge {{ p.predicted_class }}">{{ p.predicted_class }}</span>
+      </div>
+      <div style="margin-top:10px;font-size:14px;color:var(--ink-secondary)">
+        Generated on <strong>{{ p.generated_at }} UTC</strong>
+      </div>
+    </div>
+
+    <div class="gauge-wrapper">
+      <div class="gauge-container"
+           data-confidence="{{ p.confidence }}"
+           data-category="{{ p.predicted_class }}"
+           aria-label="Model confidence: {{ (p.confidence * 100) | round(1) }}%">
+        <div style="font-size:24px;font-weight:700;text-align:center">{{ (p.confidence * 100) | round(1) }}%</div>
+        <div class="hint" style="text-align:center">Confidence</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Actionable Guidance</h2>
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px">
+        <span>Confidence rating</span>
+        <strong>{{ (p.confidence * 100) | round(1) }}%</strong>
+      </div>
+      <div class="bar">
+        <span class="{{ p.predicted_class }}" style="width: {{ (p.confidence * 100) | round(1) }}%"></span>
+      </div>
+    </div>
+
+    <div class="reco">
+      <div class="reco-title">What you can do</div>
+      <div>{{ p.recommendation }}</div>
+    </div>
+
+    <div class="actions">
+      <a class="btn" href="{{ url_for('report', pid=p.prediction_id) }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Download report
+      </a>
+    </div>
+  </div>
+
+  <div class="card mt">
+    <div class="table-toolbar">
+      <h2 style="margin:0">History</h2>
+      <div class="search-input-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" placeholder="Search history..." data-table-search="student-history-table" aria-label="Search history">
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="student-history-table" class="sortable">
+        <thead>
+          <tr>
+            <th data-sortable>When (UTC)</th>
+            <th data-sortable>Attendance</th>
+            <th data-sortable>Assignment</th>
+            <th data-sortable>Prev. grade</th>
+            <th data-sortable>Study h</th>
+            <th data-sortable>Category</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="hint">{{ r.generated_at }}</td>
+            <td>{{ r.attendance }}%</td>
+            <td>{{ r.assignment_score }}</td>
+            <td>{{ r.previous_grade }}</td>
+            <td>{{ r.study_hours }}</td>
+            <td><span class="badge {{ r.predicted_class }}">{{ r.predicted_class }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <p class="empty">No prediction has been generated for you yet. Please check with your teacher.</p>
+  </div>
+{% endif %}
+{% endblock %}

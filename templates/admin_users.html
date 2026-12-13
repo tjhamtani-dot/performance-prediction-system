@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}User Accounts - Student Performance Prediction{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>User accounts</h1>
+  <p class="sub">Create teacher or admin accounts. Student accounts are created automatically when a student is first assessed.</p>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Add account</h2>
+    <form method="post" action="{{ url_for('admin_users') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" placeholder="e.g. Sarah Jenkins" required>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" placeholder="e.g. sjenkins" required>
+        </div>
+        <div class="field">
+          <label for="role">Role</label>
+          <select id="role" name="role">
+            <option value="teacher">Teacher</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="password">
+          <span>Password</span>
+          <span class="hint">at least 8 characters</span>
+        </label>
+        <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="••••••••" required>
+      </div>
+
+      <button class="btn" type="submit" style="margin-top:8px">Create account</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="table-toolbar">
+      <h2 style="margin:0">All accounts ({{ users | length }})</h2>
+      <div class="search-input-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" placeholder="Filter accounts..." data-table-search="users-table" aria-label="Filter user accounts">
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="users-table" class="sortable">
+        <thead>
+          <tr>
+            <th data-sortable>Username</th>
+            <th data-sortable>Name</th>
+            <th data-sortable>Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td><code>{{ u.username }}</code></td>
+            <td><strong>{{ u.name }}</strong></td>
+            <td>
+              <span class="role-tag">{{ u.role }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

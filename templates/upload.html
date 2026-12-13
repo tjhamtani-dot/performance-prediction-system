@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Upload CSV - Student Performance Prediction{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>Batch prediction from CSV</h1>
+  <p class="sub">Upload up to 500 students at once. Rows that fail validation are reported and skipped.</p>
+</div>
+
+<div class="card" style="max-width:760px">
+  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="file">
+        <span>CSV File</span>
+        <span class="hint">UTF-8 encoded, max 1 MB</span>
+      </label>
+
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:4px">
+          Drag & drop your CSV file here, or <span style="color:var(--brand);text-decoration:underline">browse</span>
+        </div>
+        <div class="hint">Supports .csv files with valid header row</div>
+        <input id="file" name="file" type="file" accept=".csv,text/csv" required>
+        <div id="dropzone-file-info"></div>
+      </div>
+    </div>
+
+    <div id="csv-preview-container"></div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-top:24px;flex-wrap:wrap">
+      <button class="btn" type="submit">Upload and predict</button>
+      <a class="btn ghost" href="{{ url_for('sample_csv') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Class 10 CSV
+      </a>
+      <a class="btn ghost" href="{{ url_for('sample_csv', dataset='11') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Class 11 CSV
+      </a>
+      <a class="btn ghost" href="{{ url_for('sample_csv', dataset='12') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Class 12 CSV
+      </a>
+    </div>
+  </form>
+
+  <div style="margin-top:28px;border-top:1px solid var(--line);padding-top:18px">
+    <div style="font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em">
+      Required columns (header row, in any order):
+    </div>
+    <div class="column-tags">
+      {% for c in columns %}<code>{{ c }}</code>{% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if batches %}
+<div class="card mt" style="max-width:760px">
+  <h2>Previous CSV uploads</h2>
+  <p class="sub" style="margin-bottom:16px">Every CSV file you upload is saved in history. Click any upload to inspect its students.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Classes / Sections</th>
+          <th>Predicted</th>
+          <th>Rejected</th>
+          <th>Uploaded (UTC)</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td><strong>{{ b.filename }}</strong></td>
+          <td>{{ b.sections or '-' }}</td>
+          <td><span class="badge High">{{ b.saved_count }}</span></td>
+          <td>{% if b.rejected_count %}<span class="badge At-Risk">{{ b.rejected_count }}</span>{% else %}0{% endif %}</td>
+          <td class="hint">{{ b.uploaded_at }}</td>
+          <td style="text-align:right">
+            <a class="btn small ghost" href="{{ url_for('history', batch_id=b.batch_id) }}">View students</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Prediction Result - {{ p.name }}{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>Prediction result</h1>
+  <p class="sub">{{ p.name }} ({{ p.student_id }}){% if p.class_section %} &middot; Class {{ p.class_section }}{% endif %} &middot; {{ p.generated_at }} UTC</p>
+</div>
+
+<div class="verdict-banner {{ p.predicted_class }}">
+  <div>
+    <div style="font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:0.06em;color:var(--muted);margin-bottom:6px">Prediction Category</div>
+    <div class="verdict-title {{ p.predicted_class }}">
+      <span>{{ p.predicted_class }}</span>
+      <span class="badge {{ p.predicted_class }}">{{ p.predicted_class }}</span>
+    </div>
+    <div style="margin-top:10px;font-size:14px;color:var(--ink-secondary)">
+      Student has been categorized as <strong>{{ p.predicted_class }}</strong> performer.
+    </div>
+  </div>
+
+  <div class="gauge-wrapper">
+    <div class="gauge-container"
+         data-confidence="{{ p.confidence }}"
+         data-category="{{ p.predicted_class }}"
+         aria-label="Model confidence: {{ (p.confidence * 100) | round(1) }}%">
+      <!-- Non-JS fallback text -->
+      <div style="font-size:24px;font-weight:700;text-align:center">{{ (p.confidence * 100) | round(1) }}%</div>
+      <div class="hint" style="text-align:center">Confidence</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Assessment & Action Plan</h2>
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px">
+        <span>Model confidence score</span>
+        <strong>{{ (p.confidence * 100) | round(1) }}%</strong>
+      </div>
+      <div class="bar">
+        <span class="{{ p.predicted_class }}" style="width: {{ (p.confidence * 100) | round(1) }}%"></span>
+      </div>
+    </div>
+
+    <div class="reco">
+      <div class="reco-title">Recommendation</div>
+      <div>{{ p.recommendation }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Academic Inputs Evaluated</h2>
+    <dl class="kv">
+      <dt>Attendance</dt>
+      <dd>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span>{{ p.attendance }}%</span>
+          <div class="bar" style="width:80px"><span style="width:{{ p.attendance }}%"></span></div>
+        </div>
+      </dd>
+      <dt>Assignment score</dt>
+      <dd>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span>{{ p.assignment_score }}/100</span>
+          <div class="bar" style="width:80px"><span style="width:{{ p.assignment_score }}%"></span></div>
+        </div>
+      </dd>
+      <dt>Previous grade</dt>
+      <dd>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span>{{ p.previous_grade }}/100</span>
+          <div class="bar" style="width:80px"><span style="width:{{ p.previous_grade }}%"></span></div>
+        </div>
+      </dd>
+      <dt>Study hours / day</dt>
+      <dd>{{ p.study_hours }} hrs</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ url_for('report', pid=p.prediction_id) }}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+    Download report
+  </a>
+  {% if g.user.role != 'student' %}
+    <a class="btn ghost" href="{{ url_for('predict_single') }}">Predict another</a>
+    <a class="btn ghost" href="{{ url_for('history') }}">View history</a>
+  {% endif %}
+</div>
+{% endblock %}

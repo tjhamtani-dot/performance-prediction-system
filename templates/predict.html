@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Predict Performance - Student Performance Prediction{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>Predict a student's performance</h1>
+  <p class="sub">Enter the student's current academic indicators. The data is validated, then passed to the ML model.</p>
+</div>
+
+<div class="card" style="max-width:760px">
+  <div id="predict-presets"></div>
+
+  <form method="post" action="{{ url_for('predict_single') }}" class="predict-form" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+    <div class="row2">
+      <div class="field">
+        <label for="student_id">Student ID</label>
+        <input id="student_id" name="student_id" type="text" maxlength="20" value="{{ form.get('student_id', '') }}" placeholder="e.g. STU1023" required>
+        <span class="hint">Alphanumeric, up to 20 chars</span>
+      </div>
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" maxlength="80" value="{{ form.get('name', '') }}" placeholder="e.g. Alex Morgan" required>
+        <span class="hint">Student's full legal name</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="class_section">
+        <span>Class / section</span>
+        <span class="hint">(optional)</span>
+      </label>
+      <input id="class_section" name="class_section" type="text" maxlength="20" value="{{ form.get('class_section', '') }}" placeholder="e.g. 10-A">
+    </div>
+
+    <div style="border-top:1px solid var(--line);margin:24px 0 20px;padding-top:18px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <h2 style="font-size:15px;margin:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em">Academic Metrics</h2>
+        <span id="live-forecast-badge" class="badge High">Forecast: Calculating...</span>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="attendance">
+            <span>Attendance (%)</span>
+            <span class="hint">0 - 100</span>
+          </label>
+          <input id="attendance" name="attendance" type="number" step="0.1" min="0" max="100" value="{{ form.get('attendance', '') }}" placeholder="e.g. 85.5" required>
+        </div>
+
+        <div class="field">
+          <label for="assignment_score">
+            <span>Assignment score</span>
+            <span class="hint">0 - 100</span>
+          </label>
+          <input id="assignment_score" name="assignment_score" type="number" step="0.1" min="0" max="100" value="{{ form.get('assignment_score', '') }}" placeholder="e.g. 78.0" required>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="previous_grade">
+            <span>Previous grade</span>
+            <span class="hint">0 - 100</span>
+          </label>
+          <input id="previous_grade" name="previous_grade" type="number" step="0.1" min="0" max="100" value="{{ form.get('previous_grade', '') }}" placeholder="e.g. 82.0" required>
+        </div>
+
+        <div class="field">
+          <label for="study_hours">
+            <span>Study hours per day</span>
+            <span class="hint">0 - 24</span>
+          </label>
+          <input id="study_hours" name="study_hours" type="number" step="0.1" min="0" max="24" value="{{ form.get('study_hours', '') }}" placeholder="e.g. 3.5" required>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;margin-top:24px">
+      <button class="btn" type="submit">Run prediction</button>
+      <a class="btn ghost" href="{{ url_for('dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

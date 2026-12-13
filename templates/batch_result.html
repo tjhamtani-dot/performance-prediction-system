@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Batch Results - Student Performance Prediction{% endblock %}
+{% block content %}
+<div class="mb">
+  <h1>Batch results</h1>
+  <p class="sub">{{ saved | length }} predicted &middot; {{ rejected | length }} rejected</p>
+</div>
+
+{% if rejected %}
+<div class="card" style="margin-bottom:24px;border-left:4px solid var(--risk)">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <h2 style="margin:0;color:var(--risk)">Rejected rows ({{ rejected | length }})</h2>
+    <span class="badge At-Risk">Validation errors</span>
+  </div>
+  <p class="hint">The following rows had invalid or missing data and were not processed.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>CSV line</th>
+          <th>Student ID</th>
+          <th>Problem</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rejected %}
+        <tr>
+          <td><code>Line {{ r.line }}</code></td>
+          <td>{{ r.student_id or '-' }}</td>
+          <td style="color:var(--risk)">{{ r.errors }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-toolbar">
+    <h2 style="margin:0">Predictions</h2>
+    {% if saved %}
+    <div class="search-input-wrap">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" placeholder="Search predictions..." data-table-search="batch-predictions-table" aria-label="Search predictions">
+    </div>
+    {% endif %}
+  </div>
+
+  {% if saved %}
+  <div class="table-wrap">
+    <table id="batch-predictions-table" class="sortable">
+      <thead>
+        <tr>
+          <th data-sortable>Student</th>
+          <th data-sortable>Category</th>
+          <th data-sortable>Confidence</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in saved %}
+        <tr>
+          <td>
+            <strong>{{ r.name }}</strong>
+            <span class="hint">({{ r.student_id }})</span>
+          </td>
+          <td><span class="badge {{ r.predicted_class }}">{{ r.predicted_class }}</span></td>
+          <td>{{ (r.confidence * 100) | round(0) | int }}%</td>
+          <td style="text-align:right">
+            <a class="btn small ghost" href="{{ url_for('result', pid=r.pid) }}">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No valid rows were found.</p>
+  {% endif %}
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ url_for('upload') }}">Upload another file</a>
+  <a class="btn ghost" href="{{ url_for('dashboard') }}">Go to dashboard</a>
+</div>
+{% endblock %}
